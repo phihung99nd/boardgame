@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Boardgame Hub — Chơi Boardgame Cùng Nhóm Bạn</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        var validThemes = ['sunburst', 'mint-pop', 'cyber-berry', 'midnight-arcade'];
+        var themeId = 'sunburst';
+        try {
+          var saved = localStorage.getItem('boardgame_theme_id');
+          if (saved && validThemes.indexOf(saved) !== -1) {
+            themeId = saved;
+          }
+        } catch (e) {}
+        document.documentElement.setAttribute('data-theme', themeId);
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
