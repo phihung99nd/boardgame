@@ -11,6 +11,7 @@ import type {
 
 const DEFAULT_DELAY_RANGE_MS: [number, number] = [600, 1200];
 const DEFAULT_TIMEOUT_MS = 5_000;
+export const DEFAULT_HUMAN_TURN_TIMEOUT_MS = 30_000;
 
 export interface BotRunnerDeps<
   TState,
@@ -24,6 +25,7 @@ export interface BotRunnerDeps<
   onBotError: (message: string) => void;
   delayRangeMs?: [number, number];
   timeoutMs?: number;
+  humanTurnTimeoutMs?: number;
 }
 
 interface ActiveTurn {
@@ -119,18 +121,49 @@ export class BotRunner<
     }
 
     const botSeat = this.findActiveBotSeat(snapshot.phaseStatus.activeSeatIds);
-    if (!botSeat) {
+    if (botSeat) {
+      const turnKey = `${snapshot.stateVersion}:${botSeat.id}`;
+      if (this.handledTurnKey === turnKey) {
+        return;
+      }
+
+      this.cancelActiveTurn();
+      const [rawMin, rawMax] = this.deps.delayRangeMs ?? DEFAULT_DELAY_RANGE_MS;
+      const minDelay = Math.max(0, Math.min(rawMin, rawMax));
+      const maxDelay = Math.max(minDelay, Math.max(rawMin, rawMax));
+      const turnSeed = hashTurnSeed(snapshot.stateVersion, botSeat.id);
+      const rng = createSeededRng(turnSeed);
+      const delayMs = rng.nextInt(minDelay, maxDelay);
+      this.scheduleTurn(
+        snapshot,
+        botSeat,
+        turnKey,
+        delayMs,
+        botSeat.botDifficulty ?? 'normal'
+      );
+      return;
+    }
+
+    const humanTimeoutMs =
+      this.deps.humanTurnTimeoutMs ?? DEFAULT_HUMAN_TURN_TIMEOUT_MS;
+    if (humanTimeoutMs <= 0) {
       this.cancelActiveTurn();
       return;
     }
 
-    const turnKey = `${snapshot.stateVersion}:${botSeat.id}`;
+    const humanSeat = this.findActiveHumanSeat(snapshot.phaseStatus.activeSeatIds);
+    if (!humanSeat) {
+      this.cancelActiveTurn();
+      return;
+    }
+
+    const turnKey = `${snapshot.stateVersion}:${humanSeat.id}`;
     if (this.handledTurnKey === turnKey) {
       return;
     }
 
     this.cancelActiveTurn();
-    this.scheduleTurn(snapshot, botSeat, turnKey);
+    this.scheduleTurn(snapshot, humanSeat, turnKey, humanTimeoutMs, 'easy');
   }
 
   private findActiveBotSeat(activeSeatIds: readonly string[]): Seat | null {
@@ -147,24 +180,35 @@ export class BotRunner<
     return null;
   }
 
+  private findActiveHumanSeat(activeSeatIds: readonly string[]): Seat | null {
+    if (activeSeatIds.length === 0) {
+      return null;
+    }
+    const seats = this.deps.getSeats();
+    for (const activeSeatId of activeSeatIds) {
+      const seat = seats.find((item) => item.id === activeSeatId && !item.isBot);
+      if (seat) {
+        return seat;
+      }
+    }
+    return null;
+  }
+
   private scheduleTurn(
     snapshot: MatchSnapshot<TState>,
-    botSeat: Seat,
-    turnKey: string
+    targetSeat: Seat,
+    turnKey: string,
+    delayMs: number,
+    difficulty: BotDifficulty
   ): void {
-    const [rawMin, rawMax] = this.deps.delayRangeMs ?? DEFAULT_DELAY_RANGE_MS;
-    const minDelay = Math.max(0, Math.min(rawMin, rawMax));
-    const maxDelay = Math.max(minDelay, Math.max(rawMin, rawMax));
-
-    const turnSeed = hashTurnSeed(snapshot.stateVersion, botSeat.id);
+    const turnSeed = hashTurnSeed(snapshot.stateVersion, targetSeat.id);
     const rng = createSeededRng(turnSeed);
-    const delayMs = rng.nextInt(minDelay, maxDelay);
     const botRngSeed = rng.nextInt(1, 0x7fffffff);
 
     const turn: ActiveTurn = {
       turnKey,
       stateVersion: snapshot.stateVersion,
-      botSeatId: botSeat.id,
+      botSeatId: targetSeat.id,
       abortController: new AbortController(),
       delayTimer: null,
       timeoutTimer: null,
@@ -173,8 +217,6 @@ export class BotRunner<
 
     this.handledTurnKey = turnKey;
     this.activeTurn = turn;
-
-    const difficulty: BotDifficulty = botSeat.botDifficulty ?? 'normal';
 
     turn.delayTimer = setTimeout(() => {
       turn.delayTimer = null;

@@ -24,7 +24,7 @@ create table if not exists public.rooms (
   game_config jsonb not null default '{}'::jsonb,
   game_state jsonb,
   state_version integer not null default 0 check (state_version >= 0),
-  max_players integer not null default 4 check (max_players between 2 and 4),
+  max_players integer not null default 4 check (max_players between 2 and 16),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   last_active_at timestamptz not null default now()
@@ -33,7 +33,7 @@ create table if not exists public.rooms (
 create table if not exists public.room_seats (
   id uuid primary key default gen_random_uuid(),
   room_id uuid not null references public.rooms(id) on delete cascade,
-  seat_index integer not null check (seat_index between 0 and 3),
+  seat_index integer not null check (seat_index between 0 and 15),
   session_id text,
   session_secret_hash text,
   is_bot boolean not null default false,
@@ -45,6 +45,15 @@ create table if not exists public.room_seats (
   joined_at timestamptz not null default now(),
   unique (room_id, seat_index)
 );
+
+-- Ensure existing tables created with older 2..4 / 0..3 constraints are upgraded idempotently
+alter table public.rooms
+  drop constraint if exists rooms_max_players_check,
+  add constraint rooms_max_players_check check (max_players between 2 and 16);
+
+alter table public.room_seats
+  drop constraint if exists room_seats_seat_index_check,
+  add constraint room_seats_seat_index_check check (seat_index between 0 and 15);
 
 create index if not exists idx_rooms_public_lobby
   on public.rooms (is_public, status, last_active_at desc);
@@ -493,7 +502,7 @@ begin
   end if;
 
   select gs.idx into v_next_index
-  from generate_series(0, 3) as gs(idx)
+  from generate_series(0, v_room.max_players - 1) as gs(idx)
   where not exists (
     select 1 from public.room_seats s
     where s.room_id = v_room.id and s.seat_index = gs.idx
@@ -746,8 +755,8 @@ declare
   v_max_players integer := coalesce(p_game_max_players, 4);
   v_total_seats integer;
 begin
-  if v_max_players < 2 or v_max_players > 4 then
-    raise exception 'Số người tối đa phải từ 2 đến 4';
+  if v_max_players < 2 or v_max_players > 16 then
+    raise exception 'Số người tối đa phải từ 2 đến 16';
   end if;
 
   select * into v_room
@@ -869,7 +878,7 @@ begin
   end if;
 
   select gs.idx into v_next_index
-  from generate_series(0, 3) as gs(idx)
+  from generate_series(0, v_room.max_players - 1) as gs(idx)
   where not exists (
     select 1 from public.room_seats s
     where s.room_id = p_room_id and s.seat_index = gs.idx

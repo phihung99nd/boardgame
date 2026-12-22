@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import {
   AVATARS,
+  getSeatColor,
   getThemeById,
   type BotDifficulty,
   type ChatMessage,
@@ -60,8 +61,6 @@ export interface LobbyViewProps {
   onSendMessage: (text: string) => void | Promise<void>;
   onSendReaction: (emoji: QuickReactionEmoji) => void | Promise<void>;
 }
-
-const SEAT_INDICES: readonly (0 | 1 | 2 | 3)[] = [0, 1, 2, 3];
 
 function getAvatarEmoji(avatarId: string): string {
   return AVATARS.find((item) => item.id === avatarId)?.emoji ?? '🎮';
@@ -130,6 +129,15 @@ export function LobbyView({
     : null;
   const missingSelectedGame =
     room.selectedGameId !== null && selectedManifest === null;
+
+  const maxSeats = Math.max(
+    selectedManifest?.maxPlayers ?? room.maxPlayers ?? 4,
+    seats.length
+  );
+  const seatIndices = useMemo(
+    () => Array.from({ length: maxSeats }, (_, idx) => idx),
+    [maxSeats]
+  );
 
   const botDifficulties: BotDifficulty[] =
     selectedManifest?.botDifficulties && selectedManifest.botDifficulties.length > 0
@@ -296,7 +304,7 @@ export function LobbyView({
                   <Users className="h-5 w-5" aria-hidden="true" />
                   <span>
                     Ghế người chơi ({seats.length}/
-                    {selectedManifest?.maxPlayers ?? 4})
+                    {selectedManifest?.maxPlayers ?? room.maxPlayers ?? 4})
                   </span>
                 </h2>
                 <button
@@ -312,9 +320,9 @@ export function LobbyView({
               </div>
 
               <div className="flex flex-col gap-3">
-                {SEAT_INDICES.map((seatIndex) => {
+                {seatIndices.map((seatIndex) => {
                   const seat = seatByIndex.get(seatIndex);
-                  const seatColor = theme.seatColors[seatIndex];
+                  const seatColor = getSeatColor(theme, seatIndex);
                   const isSeatHost = seat?.id === room.hostSeatId;
                   const isSeatOnline = seat
                     ? seat.isBot || onlineSet.has(seat.id)

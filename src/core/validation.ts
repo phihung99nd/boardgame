@@ -41,8 +41,16 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function isValidPlayerLimit(value: unknown): value is 2 | 3 | 4 {
-  return value === 2 || value === 3 || value === 4;
+const MIN_SUPPORTED_PLAYERS = 2;
+const MAX_SUPPORTED_PLAYERS = 16;
+
+function isValidPlayerLimit(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= MIN_SUPPORTED_PLAYERS &&
+    value <= MAX_SUPPORTED_PLAYERS
+  );
 }
 
 export function validateManifest(
@@ -78,11 +86,11 @@ export function validateManifest(
   }
 
   if (!isValidPlayerLimit(manifest.minPlayers)) {
-    errors.push('minPlayers phải là 2, 3 hoặc 4');
+    errors.push(`minPlayers phải là số nguyên từ ${MIN_SUPPORTED_PLAYERS} đến ${MAX_SUPPORTED_PLAYERS}`);
   }
 
   if (!isValidPlayerLimit(manifest.maxPlayers)) {
-    errors.push('maxPlayers phải là 2, 3 hoặc 4');
+    errors.push(`maxPlayers phải là số nguyên từ ${MIN_SUPPORTED_PLAYERS} đến ${MAX_SUPPORTED_PLAYERS}`);
   }
 
   if (

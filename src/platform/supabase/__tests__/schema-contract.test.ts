@@ -33,10 +33,10 @@ describe('supabase schema contract', () => {
     expect(sql).toMatch(/create table\s+(if not exists\s+)?public\.room_seats/i);
     expect(sql).toMatch(/is_temp_replacement\s+boolean\s+not null\s+default\s+false/i);
     expect(sql).toMatch(
-      /max_players\s+integer\s+not null\s+default\s+4\s+check\s*\(\s*max_players\s+between\s+2\s+and\s+4\s*\)/i
+      /max_players\s+integer\s+not null\s+default\s+4\s+check\s*\(\s*max_players\s+between\s+2\s+and\s+16\s*\)/i
     );
     expect(sql).toMatch(
-      /seat_index\s+integer\s+not null\s+check\s*\(\s*seat_index\s+between\s+0\s+and\s+3\s*\)/i
+      /seat_index\s+integer\s+not null\s+check\s*\(\s*seat_index\s+between\s+0\s+and\s+15\s*\)/i
     );
     expect(sql).toMatch(/unique\s*\(\s*room_id\s*,\s*seat_index\s*\)/i);
     expect(sql).toMatch(/alter table\s+public\.rooms\s+enable row level security/i);

@@ -7,8 +7,8 @@ export interface GameManifest<TConfig = Record<string, unknown>> {
   name: string;
   shortDescription: string;
   rulesSummary: string[];
-  minPlayers: 2 | 3 | 4;
-  maxPlayers: 2 | 3 | 4;
+  minPlayers: number;
+  maxPlayers: number;
   estimatedMinutes: number;
   tags: string[];
   supportsBots: boolean;

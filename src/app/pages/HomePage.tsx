@@ -184,7 +184,7 @@ export function HomePage({ roomService = defaultRoomService }: HomePageProps) {
 
         <section className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            <BrutalBadge tone="primary">2–4 Người Chơi</BrutalBadge>
+            <BrutalBadge tone="primary">Nhiều Người Chơi</BrutalBadge>
             <BrutalBadge tone="secondary">Không Cần Đăng Nhập</BrutalBadge>
             <BrutalBadge tone="accent">Hỗ Trợ Bot AI</BrutalBadge>
           </div>

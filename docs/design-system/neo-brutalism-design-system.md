@@ -152,12 +152,14 @@ Chế độ tối cho nhóm bạn chơi khuya — giữ nguyên chất Neo-Bruta
 | `--color-danger` | `#FB7185` |
 | `--color-danger-ink` | `#111827` |
 
-### Bộ màu phân biệt 4 Ghế Người Chơi (Cố định theo Seat Index)
-Để dễ nhận diện 4 người chơi trên bàn cờ/bảng điểm ở mọi game (kể cả trong 3D), sử dụng 4 token màu ghế tách biệt rõ nhau:
-- Ghế 0 (`--color-seat-0`): `#FF6B6B` (Đỏ san hô)
-- Ghế 1 (`--color-seat-1`): `#38BDF8` (Xanh dương)
-- Ghế 2 (`--color-seat-2`): `#4ADE80` (Xanh lá)
-- Ghế 3 (`--color-seat-3`): `#FACC15` (Vàng)
+### Bộ màu phân biệt Ghế Người Chơi (Cố định theo Seat Index)
+Để dễ nhận diện người chơi trên bàn cờ/bảng điểm ở mọi game (kể cả trong 3D), sử dụng hàm `getSeatColor(theme, seatIndex)` từ `@/core`:
+- **4 ghế cơ bản (`theme.seatColors[0..3]`):**
+  - Ghế 0 (`--color-seat-0`): `#FF6B6B` (Đỏ san hô)
+  - Ghế 1 (`--color-seat-1`): `#38BDF8` (Xanh dương)
+  - Ghế 2 (`--color-seat-2`): `#4ADE80` (Xanh lá)
+  - Ghế 3 (`--color-seat-3`): `#FACC15` (Vàng)
+- **Ghế mở rộng (từ ghế 4 trở lên, tối đa 16 ghế):** `getSeatColor` tự động xoay vòng kết hợp thêm `#A78BFA` (Tím), `#FB923C` (Cam), `#F472B6` (Hồng), `#2DD4BF` (Ngọc).
 
 ---
 
@@ -174,6 +176,7 @@ Chế độ tối cho nhóm bạn chơi khuya — giữ nguyên chất Neo-Bruta
 | Hiệu ứng nhấn nút | `hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-[3px] active:translate-y-[3px] active:shadow-none transition-transform duration-100` | Mọi nút bấm tương tác chính. |
 | Trạng thái Disabled | `opacity-55 cursor-not-allowed shadow-none translate-x-0 translate-y-0` | Nút bị khóa (VD: Bắt đầu ván khi chưa đủ người sẵn sàng). |
 | Focus Ring (Trợ năng) | `focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-accent` | Hỗ trợ điều hướng bàn phím rõ ràng. |
+| Thanh cuộn tùy chỉnh | Rộng/cao `12px`, viền `2px solid var(--color-border)`, track `var(--color-surface-alt)`, thumb `var(--color-primary)` (hover `secondary`, active `accent`) | Ghi đè scrollbar mặc định trong `src/index.css` để đồng bộ cả 4 Theme (có fallback `scrollbar-width: thin` cho Firefox). |
 
 ---
 
@@ -195,7 +198,7 @@ Các component UI cơ bản đặt tại **`src/shared/ui/`** (xây dựng trên
 
 ### Với Module Game 2D (`renderMode: '2d'`)
 - Luôn ưu tiên dùng các class Tailwind gắn token (`bg-bg`, `bg-surface`, `bg-surface-alt`, `text-ink`, `text-ink-muted`, `border-border`, `bg-primary`, `text-primary-ink`, `shadow-brutal`) và các component `BrutalButton`, `BrutalCard`, `BrutalBadge`.
-- Dùng màu ghế `seatColors[seatIndex]` (`--color-seat-0..3`) để đồng nhất quân cờ/điểm số của từng người chơi với thanh người chơi trên `GameShell`.
+- Dùng `getSeatColor(props.theme, seatIndex)` (hoặc `seatColors[seatIndex]` với game tối đa 4 người) để đồng nhất quân cờ/điểm số của từng người chơi với thanh người chơi trên `GameShell`.
 - Tránh đặt màu chữ cứng như `text-black` hoặc `bg-white` trực tiếp (vì khi người dùng bật theme tối `midnight-arcade`, chữ đen trên nền tối sẽ không đọc được!).
 
 ### Với Module Game 3D (`renderMode: '3d'` — Three.js / React Three Fiber)

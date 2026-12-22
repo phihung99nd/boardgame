@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   Bot,
   Box,
+  Clock,
   LogOut,
   MessageSquare,
   RotateCcw,
@@ -10,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  getSeatColor,
   getThemeById,
   type ChatMessage,
   type GameBoardProps,
@@ -25,6 +27,9 @@ import { GameErrorBoundary } from '@/app/components/GameErrorBoundary';
 import { RoomChat } from '@/app/components/RoomChat';
 import { ThemeSwitcher } from '@/app/components/ThemeSwitcher';
 import { useAppStore } from '@/app/store/useAppStore';
+
+const HUMAN_TURN_TOTAL_MS = 30_000;
+const HUMAN_TURN_WARNING_SECONDS = 10;
 
 export interface GameShellProps<
   TState = unknown,
@@ -85,6 +90,7 @@ export function GameShell<
   const [chatOpen, setChatOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [hideResultOverlay, setHideResultOverlay] = useState(false);
+  const [countdownSeconds, setCountdownSeconds] = useState<number | null>(null);
   const prevMessageCountRef = useRef(messages.length);
 
   const isHost = hostSeatId === mySeatId;
@@ -108,6 +114,50 @@ export function GameShell<
       })),
     [sortedSeats]
   );
+
+  const activeHumanSeat = useMemo(() => {
+    if (phaseStatus.status !== 'playing' || !manifest.supportsBots) {
+      return null;
+    }
+    for (const activeSeatId of phaseStatus.activeSeatIds) {
+      const seat = seats.find((item) => item.id === activeSeatId && !item.isBot);
+      if (seat) {
+        return seat;
+      }
+    }
+    return null;
+  }, [phaseStatus.status, phaseStatus.activeSeatIds, manifest.supportsBots, seats]);
+
+  useEffect(() => {
+    setCountdownSeconds(null);
+    if (!activeHumanSeat) {
+      return;
+    }
+
+    const deadline = Date.now() + HUMAN_TURN_TOTAL_MS;
+    const silentMs = Math.max(
+      0,
+      HUMAN_TURN_TOTAL_MS - HUMAN_TURN_WARNING_SECONDS * 1000
+    );
+    let intervalId: ReturnType<typeof setInterval> | null = null;
+
+    const updateRemaining = () => {
+      const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      setCountdownSeconds(remaining <= HUMAN_TURN_WARNING_SECONDS ? remaining : null);
+    };
+
+    const silentTimerId = setTimeout(() => {
+      updateRemaining();
+      intervalId = setInterval(updateRemaining, 250);
+    }, silentMs);
+
+    return () => {
+      clearTimeout(silentTimerId);
+      if (intervalId !== null) {
+        clearInterval(intervalId);
+      }
+    };
+  }, [activeHumanSeat?.id, phaseStatus.status, gameState]);
 
   useEffect(() => {
     const prevCount = prevMessageCountRef.current;
@@ -155,7 +205,7 @@ export function GameShell<
             {sortedSeats.map((seat) => {
               const isActive = phaseStatus.activeSeatIds.includes(seat.id);
               const isOnline = seat.isBot || onlineSet.has(seat.id);
-              const seatColor = theme.seatColors[seat.seatIndex];
+              const seatColor = getSeatColor(theme, seat.seatIndex);
 
               return (
                 <div
@@ -269,6 +319,27 @@ export function GameShell<
           </div>
         ) : null}
 
+        {countdownSeconds !== null && activeHumanSeat ? (
+          <div
+            role="status"
+            aria-live="polite"
+            data-testid="turn-timeout-countdown"
+            className={cn(
+              'pointer-events-none absolute left-1/2 top-3 z-20 -translate-x-1/2 inline-flex items-center gap-2 rounded-full border-2 border-border px-3.5 py-1.5 text-xs sm:text-sm font-bold whitespace-nowrap shadow-brutal',
+              countdownSeconds <= 5
+                ? 'bg-danger text-danger-ink'
+                : 'bg-warning text-ink'
+            )}
+          >
+            <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>
+              {activeHumanSeat.id === mySeatId
+                ? `Hết giờ sau ${countdownSeconds}s — sắp tự đi thay bạn`
+                : `${activeHumanSeat.displayName} • Tự đi sau ${countdownSeconds}s`}
+            </span>
+          </div>
+        ) : null}
+
         {latestReaction ? (
           <div
             aria-live="polite"
@@ -337,7 +408,7 @@ export function GameShell<
                     >
                       <span
                         className="h-3 w-3 rounded-full border border-border"
-                        style={{ backgroundColor: theme.seatColors[seat.seatIndex] }}
+                        style={{ backgroundColor: getSeatColor(theme, seat.seatIndex) }}
                         aria-hidden="true"
                       />
                       <span>{seat.displayName}</span>

@@ -13,7 +13,7 @@ export type BotDifficulty = 'easy' | 'normal';
 export interface Seat {
   id: string;
   roomId: string;
-  seatIndex: 0 | 1 | 2 | 3;
+  seatIndex: number;
   isBot: boolean;
   isTempReplacement: boolean;
   botDifficulty: BotDifficulty | null;

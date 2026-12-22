@@ -126,7 +126,8 @@ describe('core primitives', () => {
     expect(validateManifest(valid)).toEqual({ valid: true, value: valid });
     expect(validateManifest({ ...valid, id: '_sandbox', isInternalDemo: true }).valid).toBe(true);
     expect(validateManifest({ ...valid, minPlayers: 1 }).valid).toBe(false);
-    expect(validateManifest({ ...valid, maxPlayers: 5 }).valid).toBe(false);
+    expect(validateManifest({ ...valid, maxPlayers: 6 }).valid).toBe(true);
+    expect(validateManifest({ ...valid, maxPlayers: 17 }).valid).toBe(false);
     expect(validateManifest({ ...valid, minPlayers: 4, maxPlayers: 2 }).valid).toBe(false);
     expect(validateManifest({ ...valid, id: 'Bad ID!' }).valid).toBe(false);
     expect(validateManifest({ ...valid, renderMode: 'vr' }).valid).toBe(false);

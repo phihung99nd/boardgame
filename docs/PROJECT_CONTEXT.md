@@ -6,7 +6,7 @@
 
 ## 1. Dự án này là gì? (1 đoạn tóm tắt)
 
-Nền tảng web chơi **boardgame multiplayer cho nhóm bạn 2–4 người/phòng**, chạy **0 đồng trên Free Tier** (Supabase Free + Vercel Free), **không cần tài khoản/đăng nhập**. Trọng tâm là **kiến trúc module hóa cắm-là-chạy**: mỗi tựa boardgame nằm trọn trong 1 thư mục `src/games/<game-id>/` — có thể thêm, sửa, xóa độc lập mà không chạm vào mã nguồn lõi và không làm hỏng các tựa game khác. Hệ thống hỗ trợ Bot AI chạy theo luật/heuristic, hỗ trợ cả giao diện 2D lẫn 3D (Three.js), và áp dụng **Design System Neo-Brutalism tiếng Việt đa chủ đề (4 Theme)**.
+Nền tảng web chơi **boardgame multiplayer cho nhóm bạn 2–16 người/phòng** (tùy theo cấu hình từng tựa game), chạy **0 đồng trên Free Tier** (Supabase Free + Vercel Free), **không cần tài khoản/đăng nhập**. Trọng tâm là **kiến trúc module hóa cắm-là-chạy**: mỗi tựa boardgame nằm trọn trong 1 thư mục `src/games/<game-id>/` — có thể thêm, sửa, xóa độc lập mà không chạm vào mã nguồn lõi và không làm hỏng các tựa game khác. Hệ thống hỗ trợ Bot AI chạy theo luật/heuristic, hỗ trợ cả giao diện 2D lẫn 3D (Three.js), và áp dụng **Design System Neo-Brutalism tiếng Việt đa chủ đề (4 Theme)**.
 
 ---
 
@@ -69,7 +69,7 @@ src/games/<id>/    ──▶
 ## 5. Các Hằng Số & Quy Ước Toàn Dự Án (Không được tự ý đổi)
 
 ### 5.1. Ràng buộc phòng chơi & thời gian
-- **Số ghế tối đa:** `4` (`seatIndex: 0 | 1 | 2 | 3`). Mọi game có `minPlayers` và `maxPlayers` trong `2..4`.
+- **Số ghế tối đa:** Linh hoạt theo `manifest.maxPlayers` của game đang chọn, hỗ trợ trong khoảng **`2..16`** (`seatIndex: 0 .. maxPlayers - 1`). Mọi game khai báo `minPlayers` và `maxPlayers` là số nguyên trong `2..16`.
 - **Bảng chữ cái mã phòng (6 ký tự):** `ABCDEFGHJKMNPQRSTUVWXYZ23456789` (loại bỏ `0, O, 1, I, L`).
 - **Định danh phiên:**
   - `localStorage`: lưu `nickname` (tối đa 24 ký tự), `avatarId`, và `boardgame_theme_id`.
@@ -80,6 +80,7 @@ src/games/<id>/    ──▶
   - Heartbeat của Host: **`60_000 ms`** (60 giây).
   - Phòng công khai hiển thị trong danh sách: hoạt động trong **15 phút** gần nhất; tự dọn phòng rác quá **24 giờ**.
   - Độ trễ tự nhiên của Bot trên Host: **`600–1200 ms`**; timeout tối đa cho `chooseAction`: **`5_000 ms`**.
+  - Giới hạn thời gian lượt người chơi thật (với game có `supportsBots: true`): **`30_000 ms`** (30 giây) — tính ngầm `20` giây đầu không hiện đồng hồ, hiển thị đếm ngược **`10` giây cuối** trên `GameShell`; hết giờ Host tự gọi `module.bot.chooseAction` (mức `easy`) đi thay để tránh treo bàn.
   - Chat phòng: tối đa **200 ký tự**, giới hạn **1 tin/giây**, giữ tối đa **50 tin** trong bộ nhớ RAM (không lưu DB); 6 biểu cảm nhanh: `👍 😂 😱 🔥 👏 😅`.
 
 ### 5.2. Xử lý sự cố & Rời phòng giữa ván
@@ -97,7 +98,7 @@ src/games/<id>/    ──▶
 - **Quy tắc chống lệch màu:**
   - UI 2D luôn dùng semantic tokens (`bg-bg`, `bg-surface`, `text-ink`, `border-border`, `bg-primary`, `shadow-brutal`...) — **cấm** hard-code `bg-white` / `text-black` hay mã hex cố định cho nền/chữ.
   - UI 3D luôn đọc màu từ `props.theme` (`ThemePalette` truyền trong `GameBoardProps`) — đổi theme chỉ đổi màu trong scene, **không unmount `<Canvas>`**.
-  - Màu phân biệt 4 ghế cố định theo `seatIndex` (`theme.seatColors[0..3]`): Đỏ san hô `#FF6B6B`, Xanh dương `#38BDF8`, Xanh lá `#4ADE80`, Vàng `#FACC15`.
+  - Màu phân biệt ghế theo `seatIndex` (`getSeatColor(theme, seatIndex)`): 4 màu chuẩn `theme.seatColors[0..3]` là Đỏ san hô `#FF6B6B`, Xanh dương `#38BDF8`, Xanh lá `#4ADE80`, Vàng `#FACC15`, và tự động mở rộng bảng màu phụ (`#A78BFA`, `#FB923C`, `#F472B6`, `#2DD4BF`) cho các phòng có từ 5 ghế trở lên.
 
 ### 5.4. Quy ước đặt tên (Naming Conventions)
 - **Thư mục game & `manifest.id`:** `kebab-case` không dấu khớp regex `/^[a-z0-9_-]+$/` (VD: `co-ca-ngua`, `meo-no`, `_sandbox`). Tên thư mục **bắt buộc trùng khớp 100%** với `manifest.id`.

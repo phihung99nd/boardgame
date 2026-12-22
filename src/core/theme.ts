@@ -34,6 +34,21 @@ const SEAT_COLORS: [string, string, string, string] = [
   '#FACC15',
 ];
 
+const EXTRA_SEAT_COLORS: readonly string[] = [
+  '#A78BFA',
+  '#FB923C',
+  '#F472B6',
+  '#2DD4BF',
+];
+
+export function getSeatColor(theme: ThemePalette, seatIndex: number): string {
+  if (seatIndex >= 0 && seatIndex < theme.seatColors.length) {
+    return theme.seatColors[seatIndex];
+  }
+  const combined = [...theme.seatColors, ...EXTRA_SEAT_COLORS];
+  return combined[((seatIndex % combined.length) + combined.length) % combined.length];
+}
+
 export const THEMES: readonly ThemePalette[] = [
   {
     id: 'sunburst',

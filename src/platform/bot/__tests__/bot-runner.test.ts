@@ -570,4 +570,38 @@ describe('BotRunner', () => {
 
     runner.stop();
   });
+
+  it('auto-dispatches a valid fallback action when a human player times out', async () => {
+    const chooseAction = vi.fn(async () => ({ type: 'MOVE' as const, value: 9 }));
+    const { controller, runner, initialState } = setupHarness({
+      seats: [
+        createSeat({ id: 'seat-0', seatIndex: 0, isBot: false }),
+        createSeat({ id: 'seat-1', seatIndex: 1, isBot: false }),
+      ],
+      initialState: {
+        ...{ turnSeatId: 'seat-0', moves: [], maxMoves: 3 },
+      },
+      botAdapter: { chooseAction },
+    });
+
+    controller.start(initialState, 1, true);
+    runner.start();
+
+    // Before 30s timeout: no auto-action
+    await vi.advanceTimersByTimeAsync(29_000);
+    expect(chooseAction).not.toHaveBeenCalled();
+
+    // At 30s: auto-action executes for seat-0
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect(chooseAction).toHaveBeenCalledTimes(1);
+    expect(chooseAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        botSeatId: 'seat-0',
+        difficulty: 'easy',
+      })
+    );
+    expect(controller.getSnapshot()?.state.moves).toEqual([{ seatId: 'seat-0', value: 9 }]);
+
+    runner.stop();
+  });
 });

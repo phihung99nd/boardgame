@@ -33,7 +33,7 @@ export interface DbRoomRow {
 export interface DbPublicSeatRow {
   id: string;
   room_id: string;
-  seat_index: 0 | 1 | 2 | 3;
+  seat_index: number;
   is_bot: boolean;
   is_temp_replacement: boolean;
   bot_difficulty: BotDifficulty | null;
