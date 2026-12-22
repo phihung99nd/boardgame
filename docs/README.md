@@ -1,4 +1,4 @@
-# Trung Tâm Tài Liệu — Nền Tảng Web Boardgame Multiplayer (2–4 Người)
+# Trung Tâm Tài Liệu — Nền Tảng Web Boardgame Multiplayer (2–16 Người)
 
 Chào mừng bạn đến với kho tài liệu thiết kế, Design System, kế hoạch triển khai và hướng dẫn vận hành cho nền tảng web boardgame multiplayer module hóa.
 

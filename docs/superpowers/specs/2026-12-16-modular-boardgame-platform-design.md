@@ -221,7 +221,7 @@ boardgame/
   2. `import.meta.glob('../games/*/index.ts', { eager: false })` → Chỉ tải (lazy-load) mã nguồn logic + giao diện của game khi phòng thực sự chọn hoặc bắt đầu chơi game đó.
 - **Khung hiển thị cho game 3D (`renderMode: '3d'`):** `GameShell` cấp cho `<GameBoard />` một khung hiển thị tràn vùng trung tâm có kích thước xác định (`w-full h-full overflow-hidden`, chặn cuộn trang ngoài ý muốn khi xoay camera bằng chuột/cảm ứng) để `<Canvas>` của Three.js hoạt động ổn định trên cả máy tính lẫn điện thoại.
 - **Quy tắc an toàn:**
-  - Nếu 1 thư mục có `manifest` không hợp lệ (ví dụ `minPlayers < 2`, `maxPlayers > 4`, trùng `id`), Registry ghi cảnh báo và bỏ qua game lỗi đó thay vì làm sập ứng dụng.
+  - Nếu 1 thư mục có `manifest` không hợp lệ (ví dụ `minPlayers < 2`, `maxPlayers > 16`, trùng `id`), Registry ghi cảnh báo và bỏ qua game lỗi đó thay vì làm sập ứng dụng.
   - Nếu đang có phòng lưu `selected_game_id` của một game vừa bị xóa khỏi thư mục `src/games/`, giao diện Phòng chờ tự nhận biết game không còn tồn tại và đưa về trạng thái *"Chưa chọn game"* để Host chọn game khác mà không crash.
   - **Không có danh sách game hard-code ở bất kỳ đâu trong `src/app/` hay `src/platform/`.**
 
@@ -237,8 +237,8 @@ export interface GameManifest<TConfig = Record<string, unknown>> {
   name: string;                    // Tên hiển thị tiếng Việt
   shortDescription: string;        // Mô tả ngắn 1–2 câu
   rulesSummary: string[];          // 3–5 gạch đầu dòng luật cơ bản hiển thị trong phòng chờ
-  minPlayers: 2 | 3 | 4;           // Số người tối thiểu (>= 2)
-  maxPlayers: 2 | 3 | 4;           // Số người tối đa (<= 4)
+  minPlayers: number;              // Số người tối thiểu (2..16)
+  maxPlayers: number;              // Số người tối đa (2..16)
   estimatedMinutes: number;        // Thời lượng ước tính
   tags: string[];                  // VD: ['chiến thuật', 'thẻ bài', 'vui nhộn']
   supportsBots: boolean;           // true -> Lobby hiện nút "+ Thêm Bot"
@@ -250,7 +250,7 @@ export interface GameManifest<TConfig = Record<string, unknown>> {
 
 export interface GamePlayer {
   seatId: string;
-  seatIndex: number;               // 0..3
+  seatIndex: number;               // 0 .. maxPlayers - 1
   displayName: string;
   avatarId: string;
   isBot: boolean;
@@ -361,13 +361,13 @@ export interface GameModule<TState = unknown, TAction = unknown, TConfig = Recor
    - `game_config` (`jsonb`, mặc định `'{}'`)
    - `game_state` (`jsonb`, nullable — lưu bản chụp trạng thái bàn chơi mới nhất)
    - `state_version` (`integer`, mặc định `0` — tăng lên 1 sau mỗi nước đi hợp lệ)
-   - `max_players` (`integer`, mặc định `4`, ràng buộc `2..4`)
+   - `max_players` (`integer`, mặc định `4`, ràng buộc `2..16`, tự động đồng bộ theo `manifest.maxPlayers` của game được chọn)
    - `created_at`, `updated_at`, `last_active_at` (`timestamptz`)
 
 2. **Bảng `room_seats`:**
    - `id` (`uuid`, PK)
    - `room_id` (`uuid`, FK → `rooms.id` ON DELETE CASCADE)
-   - `seat_index` (`integer`, `0..3`, UNIQUE theo `(room_id, seat_index)`)
+   - `seat_index` (`integer`, `0..15`, UNIQUE theo `(room_id, seat_index)`)
    - `session_id` (`text`, nullable cho Bot)
    - `session_secret_hash` (`text`, nullable cho Bot — không bao giờ trả về client khi truy vấn danh sách ghế!)
    - `is_bot` (`boolean`, mặc định `false`)
@@ -440,6 +440,9 @@ export interface GameModule<TState = unknown, TAction = unknown, TConfig = Recor
   5. Gọi `await module.bot.chooseAction({ state, botSeatId, difficulty, rngSeed, signal })`.
   6. Đưa action thu được vào đúng pipeline `validateAction → applyAction → broadcast STATE_SYNC → persist snapshot` như người chơi thật.
   7. **Chống treo (Safety guard):** Bọc timeout tối đa `5000ms` cho `chooseAction`. Nếu Bot ném lỗi hoặc trả về nước đi không hợp lệ, ghi log rõ nguyên nhân và hiện thông báo cho Host (cho phép Host bấm "Về phòng chờ") thay vì vòng lặp vô hạn.
+- **Tự động đi khi người chơi thật hết giờ (`humanTurnTimeoutMs = 30_000 ms`):**
+  - Với game có `module.bot`, khi `activeSeatIds` là lượt người chơi thật, `BotRunner` trên Host đặt bộ đếm ngầm `30_000 ms` gắn với `(stateVersion, seatId)` và hủy ngay nếu có nước đi mới.
+  - Phía giao diện (`GameShell`) ẩn bộ đếm trong `20` giây đầu và chỉ hiển thị đếm ngược **`10s` → `0s`** ở 10 giây cuối; khi chạm `0s`, Host tự động gọi `module.bot.chooseAction` (độ khó `'easy'`) để thực hiện nước đi hợp lệ thay thế.
 
 ---
 
