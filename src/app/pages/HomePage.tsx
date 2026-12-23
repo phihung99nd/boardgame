@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Bot,
@@ -7,6 +7,7 @@ import {
   Dice5,
   DoorOpen,
   Plus,
+  Settings,
   Sparkles,
   Users,
 } from 'lucide-react';
@@ -21,6 +22,7 @@ import {
   SupabaseRoomService,
   type RoomService,
 } from '@/platform/room/room-service';
+import { isAdminModeEnabled } from '@/registry/game-config';
 import { gameRegistry } from '@/registry/game-registry';
 import {
   BrutalBadge,
@@ -57,7 +59,15 @@ export function HomePage({ roomService = defaultRoomService }: HomePageProps) {
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<'create' | 'join' | null>(null);
 
-  const manifests = gameRegistry.listManifests();
+  const registryVersion = useSyncExternalStore(
+    (onStoreChange) => gameRegistry.subscribe(onStoreChange),
+    () => gameRegistry.getVersion(),
+    () => 0
+  );
+  const manifests = useMemo(() => {
+    void registryVersion;
+    return gameRegistry.listManifests();
+  }, [registryVersion]);
 
   function validateAndSaveProfile(): { nickname: string; avatarId: string } | null {
     const check = validateNickname(nickname);
@@ -174,6 +184,17 @@ export function HomePage({ roomService = defaultRoomService }: HomePageProps) {
               <Compass className="h-4 w-4" aria-hidden="true" />
               <span>Tìm phòng</span>
             </Link>
+            {isAdminModeEnabled() ? (
+              <Link
+                to="/admin"
+                aria-label="Quản trị game"
+                title="Quản trị game"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border-2 border-border bg-surface-alt px-3 py-2 text-xs sm:text-sm font-bold text-ink shadow-brutal-sm transition-transform duration-100 hover:-translate-x-0.5 hover:-translate-y-0.5"
+              >
+                <Settings className="h-4 w-4" aria-hidden="true" />
+                <span className="hidden sm:inline">Quản trị</span>
+              </Link>
+            ) : null}
             <ThemeSwitcher />
           </nav>
         </div>

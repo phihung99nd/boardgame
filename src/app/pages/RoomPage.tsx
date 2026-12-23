@@ -4,6 +4,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type FormEvent,
 } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -131,7 +132,16 @@ export function RoomPage({
   transportRef.current = transport;
   createTransportRef.current = createTransport;
 
-  const manifests = useMemo(() => registry.listManifests(), [registry]);
+  const registryVersion = useSyncExternalStore(
+    (onStoreChange) =>
+      registry.subscribe ? registry.subscribe(onStoreChange) : () => undefined,
+    () => (registry.getVersion ? registry.getVersion() : 0),
+    () => 0
+  );
+  const manifests = useMemo(() => {
+    void registryVersion;
+    return registry.listManifests();
+  }, [registry, registryVersion]);
 
   // Redirect path for invite link opened without profile
   useEffect(() => {
@@ -500,7 +510,7 @@ export function RoomPage({
     refreshRoomSnapshot,
   ]);
 
-  // Lazy-load selected game module whenever room.selectedGameId changes
+  // Lazy-load selected game module whenever room.selectedGameId or registry visibility changes
   const selectedGameId = room?.selectedGameId ?? null;
   useEffect(() => {
     if (!selectedGameId || !registry.hasGame(selectedGameId)) {
@@ -532,7 +542,7 @@ export function RoomPage({
     return () => {
       cancelled = true;
     };
-  }, [selectedGameId, registry]);
+  }, [selectedGameId, registry, registryVersion]);
 
   // Start / stop MatchController & BotRunner for active match
   const roomStatus = room?.status ?? 'lobby';
