@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import type { GameManifest } from '@/core';
+import { isAdminModeEnabled } from '../game-config';
 import { createGameRegistry } from '../game-registry';
 
 const validManifest: GameManifest = {
@@ -142,5 +143,99 @@ describe('createGameRegistry', () => {
     expect(first).not.toBeNull();
     expect(second).toBe(first);
     expect(loader).toHaveBeenCalledTimes(1);
+  });
+
+  it('respects static config, env disabled list, localStorage override, and reset', async () => {
+    localStorage.clear();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const alphaManifest: GameManifest = { ...validManifest, id: 'alpha', name: 'Alpha' };
+    const betaManifest: GameManifest = { ...validManifest, id: 'beta', name: 'Beta' };
+    const gammaManifest: GameManifest = { ...validManifest, id: 'gamma', name: 'Gamma' };
+
+    const alphaLoader = vi.fn(async () => ({
+      default: { manifest: alphaManifest, engine: {}, BoardComponent: () => null },
+    }));
+    const betaLoader = vi.fn(async () => ({
+      default: { manifest: betaManifest, engine: {}, BoardComponent: () => null },
+    }));
+
+    const reg = createGameRegistry(
+      {
+        '../games/alpha/manifest.ts': { manifest: alphaManifest },
+        '../games/beta/manifest.ts': { manifest: betaManifest },
+        '../games/gamma/manifest.ts': { manifest: gammaManifest },
+      },
+      {
+        '../games/alpha/index.ts': alphaLoader,
+        '../games/beta/index.ts': betaLoader,
+      },
+      {
+        staticDisabledGameIds: ['alpha'],
+        envDisabledGameIds: ['beta'],
+        useLocalStorageOverride: true,
+      }
+    );
+
+    const listener = vi.fn();
+    const unsubscribe = reg.subscribe(listener);
+
+    expect(reg.listManifests().map((m) => m.id)).toEqual(['gamma']);
+    expect(reg.listAllManifests().map((m) => m.id)).toEqual(['alpha', 'beta', 'gamma']);
+    expect(reg.hasGame('alpha')).toBe(false);
+    expect(reg.getManifest('beta')).toBeNull();
+    expect(await reg.loadModule('alpha')).toBeNull();
+    expect(alphaLoader).not.toHaveBeenCalled();
+
+    // Admin overrides locally: re-enable alpha, disable gamma
+    reg.setGameEnabled('alpha', true);
+    reg.setGameEnabled('gamma', false);
+    expect(listener).toHaveBeenCalledTimes(2);
+    expect(reg.hasLocalOverride()).toBe(true);
+    expect(reg.listManifests().map((m) => m.id)).toEqual(['alpha']);
+    expect(await reg.loadModule('alpha')).not.toBeNull();
+    expect(alphaLoader).toHaveBeenCalledTimes(1);
+
+    // Check admin entries metadata
+    const entries = reg.listAdminGameEntries();
+    const alphaEntry = entries.find((entry) => entry.manifest.id === 'alpha');
+    const betaEntry = entries.find((entry) => entry.manifest.id === 'beta');
+    expect(alphaEntry?.enabled).toBe(true);
+    expect(alphaEntry?.hasLocalOverride).toBe(true);
+    expect(betaEntry?.enabled).toBe(false);
+    expect(betaEntry?.disableSource).toBe('env');
+
+    // Reset back to source config/env defaults
+    reg.resetAdminOverrides();
+    expect(reg.hasLocalOverride()).toBe(false);
+    expect(reg.listManifests().map((m) => m.id)).toEqual(['gamma']);
+    expect(listener).toHaveBeenCalledTimes(3);
+
+    unsubscribe();
+    expect(warn).toHaveBeenCalled();
+    localStorage.clear();
+  });
+
+  it('enables admin mode only in dev or when VITE_ENABLE_ADMIN=true', () => {
+    expect(isAdminModeEnabled({ dev: true, enableAdmin: undefined })).toBe(true);
+    expect(isAdminModeEnabled({ dev: false, enableAdmin: undefined })).toBe(false);
+    expect(isAdminModeEnabled({ dev: false, enableAdmin: 'false' })).toBe(false);
+    expect(isAdminModeEnabled({ dev: false, enableAdmin: 'true' })).toBe(true);
+  });
+
+  it('ignores localStorage overrides when useLocalStorageOverride is false (production)', () => {
+    localStorage.setItem(
+      'boardgame_admin_disabled_games',
+      JSON.stringify(['good'])
+    );
+
+    const reg = createGameRegistry(
+      { '../games/good/manifest.ts': { manifest: validManifest } },
+      {},
+      { useLocalStorageOverride: false }
+    );
+
+    expect(reg.isGameEnabled('good')).toBe(true);
+    expect(reg.hasLocalOverride()).toBe(false);
+    localStorage.clear();
   });
 });

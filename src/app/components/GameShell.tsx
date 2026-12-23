@@ -297,7 +297,7 @@ export function GameShell<
       </header>
 
       {/* Main play viewport */}
-      <main className="relative flex-1 min-h-0">
+      <main className="relative flex-1 min-h-0 pt-2">
         {moduleError ? (
           <div
             role="alert"

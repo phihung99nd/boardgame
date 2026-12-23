@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   Bot,
   Box,
@@ -108,10 +108,15 @@ export function LobbyView({
     };
   }, []);
 
-  const catalog = useMemo(
-    () => manifests ?? gameRegistry.listManifests(),
-    [manifests]
+  const registryVersion = useSyncExternalStore(
+    (onStoreChange) => gameRegistry.subscribe(onStoreChange),
+    () => gameRegistry.getVersion(),
+    () => 0
   );
+  const catalog = useMemo(() => {
+    void registryVersion;
+    return manifests ?? gameRegistry.listManifests();
+  }, [manifests, registryVersion]);
 
   const isHost = room.hostSeatId === mySeatId;
   const mySeat = seats.find((seat) => seat.id === mySeatId) ?? null;

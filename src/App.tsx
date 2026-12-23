@@ -7,6 +7,8 @@ import {
 } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { cn } from '@/shared/ui';
+import { isAdminModeEnabled } from '@/registry/game-config';
+import { AdminPage } from '@/app/pages/AdminPage';
 import { BrowseRoomsPage } from '@/app/pages/BrowseRoomsPage';
 import { HomePage } from '@/app/pages/HomePage';
 import { RoomPage } from '@/app/pages/RoomPage';
@@ -58,6 +60,7 @@ function GlobalToast() {
 
 export function App() {
   const themeId = useAppStore((state) => state.themeId);
+  const adminEnabled = isAdminModeEnabled();
 
   useEffect(() => {
     applyThemeToDocument(themeId);
@@ -69,6 +72,7 @@ export function App() {
         <Route path="/" element={<HomePage />} />
         <Route path="/rooms" element={<BrowseRoomsPage />} />
         <Route path="/room/:code" element={<RoomPage />} />
+        {adminEnabled ? <Route path="/admin" element={<AdminPage />} /> : null}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       <GlobalToast />
